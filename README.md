@@ -1,8 +1,7 @@
 # Customer Churn Intelligence V2
 
-Solução modular de **Machine Learning**, **Inteligência Comercial** e **API REST em FastAPI** para análise e priorização de risco de cancelamento de clientes (*customer churn*) usando o dataset **IBM Telco Customer Churn**.
+Solução modular de **Machine Learning**, **Inteligência Comercial** e **API REST em FastAPI** para análise e priorização de risco de cancelamento de clientes (*customer churn*) usando o dataset público **IBM Telco Customer Churn**.
 
-> **Aviso de escopo:** Este é um projeto **demonstrativo e educacional de portfólio**, construído em ambiente local sobre a base pública da IBM. Ele **não** representa uma implantação em produção, **não** estabelece relações causais entre variáveis e churn e **não** afirma ganho financeiro ou redução comprovada de cancelamentos.
 
 ---
 
@@ -36,7 +35,7 @@ Reter clientes em serviços recorrentes exige saber onde concentrar esforços li
 ## 3. Arquitetura da Solução e Fluxo dos Dados
 
 ```mermaid
-flowchart LR
+flowchart TD
     CSV[("data/WA_Fn-UseC_-Telco-Customer-Churn.csv\n7.043 clientes · 21 colunas")]
     CFG["src/config.py\nCaminhos · 19 Features · Categorias"]
 
@@ -90,12 +89,23 @@ Preservo integralmente o desenho experimental da V1 (`test_size=0.20`, `random_s
 
 ### 4.1 Comparação de Modelos (Validação Cruzada no Treino e Avaliação no Teste)
 
-| Modelo | CV Treino Acc | CV Val Acc | CV Val Recall | CV Val Precision | CV Val F1 | Teste Acc | Teste Recall | Teste Precision | Teste F1 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **DummyClassifier (`most_frequent`)** | 73,46% | 73,46% | 0,00% | 0,00% | 0,00% | 73,46% | 0,00% | 0,00% | 0,00% |
-| **Logistic Regression (Modelo Final)** | 80,56% | **80,42%** | **54,85%** | **65,77%** | **59,80%** | **80,55%** | **55,88%** | 65,72% | **60,40%** |
-| **Decision Tree (sem limite)** | 99,84% | 72,01% | 48,49% | 47,37% | 47,89% | 72,75% | 50,53% | 48,71% | 49,61% |
-| **Decision Tree (`max_depth=4`)** | 79,80% | 78,72% | 47,76% | 64,23% | 54,20% | 79,21% | 45,19% | **65,76%** | 53,57% |
+**Validação cruzada no treino**
+
+| Modelo | CV Treino Acc | CV Val Acc | CV Val Recall | CV Val Precision | CV Val F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **DummyClassifier (`most_frequent`)** | 73,46% | 73,46% | 0,00% | 0,00% | 0,00% |
+| **Logistic Regression (Modelo Final)** | 80,56% | **80,42%** | **54,85%** | **65,77%** | **59,80%** |
+| **Decision Tree (sem limite)** | 99,84% | 72,01% | 48,49% | 47,37% | 47,89% |
+| **Decision Tree (`max_depth=4`)** | 79,80% | 78,72% | 47,76% | 64,23% | 54,20% |
+
+**Conjunto de teste**
+
+| Modelo | Teste Acc | Teste Recall | Teste Precision | Teste F1 |
+| --- | ---: | ---: | ---: | ---: |
+| **DummyClassifier (`most_frequent`)** | 73,46% | 0,00% | 0,00% | 0,00% |
+| **Logistic Regression (Modelo Final)** | **80,55%** | **55,88%** | 65,72% | **60,40%** |
+| **Decision Tree (sem limite)** | 72,75% | 50,53% | 48,71% | 49,61% |
+| **Decision Tree (`max_depth=4`)** | 79,21% | 45,19% | **65,76%** | 53,57% |
 
 - A árvore sem limite apresenta forte **overfitting** (`99,84%` no treino vs. `72,01%` na validação), ficando abaixo da própria baseline `DummyClassifier` em accuracy.
 - A árvore com `max_depth=4` controla o overfitting, mas entrega Recall e F1 inferiores aos da `Logistic Regression`.
@@ -115,7 +125,7 @@ Preservo integralmente o desenho experimental da V1 (`test_size=0.20`, `random_s
 
 ## 5. Inteligência Comercial e Fila de Priorização
 
-Os relatórios completos em [`reports/commercial_analysis_report.md`](reports/commercial_analysis_report.md) e [`reports/priority_risk_report.md`](reports/priority_risk_report.md) foram construídos apenas com Python e Pandas (sem bibliotecas gráficas externas).
+Os relatórios completos em [`reports/commercial_analysis_report.md`](reports/commercial_analysis_report.md) e [`reports/priority_risk_report.md`](reports/priority_risk_report.md) foram construídos com Python e Pandas.
 
 ### Principais Associações Observadas (Base Completa — 7.043 clientes)
 
@@ -136,7 +146,6 @@ Os relatórios completos em [`reports/commercial_analysis_report.md`](reports/co
 | **Moderado** | `0,35` a `0,5999` | 276 (19,59%) | 47,72% | 41,30% | 20.537,75 |
 | **Baixo** | `< 0,35` | 924 (65,58%) | 10,89% | 11,90% | 52.711,60 |
 
-> **Importante:** Probabilidade estimada não é certeza de cancelamento, e a receita mensal associada (`US$ 25.211,65/mês` nos `318` clientes com `previsao = Yes`) **não** representa perda financeira garantida nem economia comprovada.
 
 ---
 
@@ -220,7 +229,8 @@ python -m venv .venv
 # 2. Instalar dependências exatas
 python -m pip install -r requirements.txt
 
-# 3. Obter o dataset conforme data/README.md e executar auditoria de qualidade
+# 3. Baixar o dataset e executar auditoria de qualidade
+python scripts/download_data.py
 python -m src.data.validation
 
 # 4. Treinar os modelos, validar e gerar artefatos em models/ e reports/
@@ -272,8 +282,8 @@ customer-churn-ml/
 ├── notebooks/                       # customer_churn_analysis.ipynb (V1 preservado integralmente)
 ├── reports/                         # Relatórios agregados Markdown/CSV/JSON
 ├── tests/                           # 60 testes em Pytest (dados, ML, analytics, schemas e API)
-├── docs/                            # Arquitetura, dicionário, metodologia, API, guias e auditoria
-├── INTERVIEW_NOTES.md               # Folha de revisão rápida V1 preservada
+├── docs/                            # Arquitetura, dicionário, metodologia e API
+├── scripts/download_data.py          # Download e verificação do dataset
 ├── README.md
 ├── requirements.txt
 ├── .gitattributes                   # Preservação canônica de fim de linha LF do dataset e textos
@@ -295,15 +305,7 @@ customer-churn-ml/
 
 - **Recall limitado (`55,88%`):** `165` clientes que cancelaram no conjunto de teste não foram classificados como `"Yes"` no threshold padrão `0,50`.
 - **Avaliação em split histórico único:** o conjunto de teste já era conhecido na V1; estudos futuros exigem validação temporal ou dados inéditos.
-- **Associação sem causalidade e sem comprovação financeira:** os números comerciais não provam causas de cancelamento nem retorno econômico de ações de retenção.
-- **Escopo de portfólio local:** sem banco de dados, autenticação, monitoramento de drift ou implantação em produção.
-
----
-
-## 11. Minha Contribuição e Assistência de IA
-
-- **Minha participação:** Construí originalmente a versão V1 do estudo de classificação no notebook (`customer-churn-ml`) — definindo a preparação de `TotalCharges`, o pré-processamento em `Pipeline`, a validação cruzada comparando `LogisticRegression` e `DecisionTreeClassifier` e a avaliação final — além do protótipo inicial da API em FastAPI (`churn-prediction-api`) com Pydantic e Pytest. Na evolução V2, defini os requisitos empresariais, as restrições técnicas compatíveis com meu estágio atual de aprendizado e aprovei explicitamente os poucos recursos adicionais necessários.
-- **Assistência de IA:** Utilizei assistência de IA como mentoria técnica na V2 para auditar os dois projetos anteriores, corrigir os bugs identificados, unificar o código em módulos reutilizáveis (`src/`, `app/`, `tests/`), implementar a camada de inteligência comercial e fila de risco, validar todos os fluxos em execução real e elaborar a documentação e os guias de estudo. Não apresento a parte estruturada com apoio de IA como domínio autônomo já consolidado; continuo estudando e praticando para reconstruir o sistema com autonomia.
+- **Infraestrutura:** sem banco de dados, autenticação ou monitoramento de drift.
 
 ---
 
