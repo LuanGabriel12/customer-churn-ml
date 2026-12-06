@@ -312,3 +312,7 @@ customer-churn-ml/
 ## Autor
 
 **Luan Gabriel** · Estudante de Inteligência Artificial e Machine Learning na UNIASSELVI · [GitHub](https://github.com/LuanGabriel12)
+
+## Licença do código
+
+O código-fonte original de titularidade de Luan Gabriel é disponibilizado sob a [licença MIT](LICENSE). Datasets e materiais de terceiros não estão incluídos; consulte o [escopo da licença](LICENSE-SCOPE.md).
