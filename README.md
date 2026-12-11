@@ -1,5 +1,9 @@
 # Customer Churn Intelligence V2
 
+**Quick overview (EN).** Customer churn risk analysis on the public IBM Telco dataset. A scikit-learn pipeline and four FastAPI endpoints are backed by 60 documented pytest tests. On the historical test split, logistic regression reached 80.55% accuracy and 55.88% recall; these are not production results.
+
+[API contract and local examples](docs/API_REFERENCE.md) · [Model comparison](reports/model_comparison.csv) · [Data setup](data/README.md)
+
 Solução modular de **Machine Learning**, **Inteligência Comercial** e **API REST em FastAPI** para análise e priorização de risco de cancelamento de clientes (*customer churn*) usando o dataset público **IBM Telco Customer Churn**.
 
 
