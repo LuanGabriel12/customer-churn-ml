@@ -1,5 +1,7 @@
 # Validação local V2 × V3
 
+**Adendo da Etapa 07.** A nota local abaixo é histórica: não houve Docker local naquela rodada. A [CI da revisão V3, commit `927afcf`](https://github.com/LuanGabriel12/customer-churn-ml/actions/runs/49883081758), depois passou nos cinco jobs, incluindo a construção e execução real da imagem com limite de 512 MiB e chamadas de saúde, demonstração, previsão individual e lote. A leitura de memória de 121 MiB foi uma amostra, não medição de pico ou teste de carga. Não houve deploy.
+
 | Critério | V2 reproduzida | V3 validada |
 |---|---|---|
 | Árvore base | checkout local c263f324bfed1ffd752c15bab4ffa7e5e4ae677a | base pública 89f98f7fc5781794e0a12512c1dc0117abaa3855, diferença de quatro linhas no README; branch isolada |
