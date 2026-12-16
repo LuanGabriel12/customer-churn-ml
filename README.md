@@ -1,5 +1,7 @@
 # Customer Churn Intelligence V3
 
+**Quantos clientes a equipe consegue contatar?** Na validação interna com 1.409 clientes, baixar o limiar de 0,50 para 0,24 reduziu os falsos negativos de 174 para 70 e dobrou os clientes sinalizados de 304 para 608. No cenário 3:1, o custo simulado caiu 17,89%. O ganho simulado exige o dobro da capacidade de contato; não é uma comparação sob o mesmo orçamento. O estudo não mediu cancelamentos evitados.
+
 Previsão de cancelamento na FastAPI, com um laboratório de decisões em português. Três perfis fictícios permitem testar a API individualmente ou em lote. A simulação muda o **limiar de contato**, sem recalcular a probabilidade ou alterar a classificação original. Ao editar, restaurar ou trocar o perfil ou a seleção do lote, a interface limpa a previsão anterior e ignora respostas atrasadas.
 
 **Quick overview (EN).** Customer churn risk scored by a scikit-learn pipeline and served by FastAPI. The Portuguese demo uses editable fictional profiles, batch inference and a threshold simulator fed by aggregate internal validation results. Cost-sensitive thresholds were chosen on development-only out-of-fold predictions and evaluated on a separate internal holdout. The legacy four API contracts and model remain unchanged. The demo does not estimate causal retention impact, production performance or ROI.
@@ -59,6 +61,8 @@ Custo simulado = FP × 1 + FN × razão; custo por mil = custo × 1.000 / 1.409.
 
 O limiar maior vence empate de custo na grade 0,00–1,00 (passo 0,01), favorecendo menos contatos. A curva de validação descreve o comportamento observado, não serve para selecionar outro limiar e ainda declarar avaliação independente. Uma oferta também custa em um verdadeiro positivo; para medir efeito e benefício líquido, é preciso comparar grupos com e sem tratamento e observar custos efetivos.
 
+Se o limite de atendimento for 304 clientes, o ponto de referência a 0,50 cabe nesse limite; 0,24 não. Para avaliar uma política nova com orçamento fixo (por exemplo, os maiores scores), defina-a no desenvolvimento e avalie-a em dados separados. Para saber se o contato evita cancelamentos, compare a intervenção com um grupo de controle.
+
 ### Reproduzir análise, testes e pacote de implantação
 
 ```console
@@ -70,7 +74,7 @@ docker build -t churn-intelligence:v3 .
 docker run --rm -p 127.0.0.1:8000:8000 churn-intelligence:v3
 ```
 
-O Dockerfile não instala notebook nem copia o dataset. Configure o host autorizado antes de qualquer exposição pública; estes comandos vinculam a porta do **host** somente a loopback. A imagem habilita o modo de demonstração (45 requisições/minuto por processo, corpo máximo de 128 KiB e lote máximo de 100) e desativa o access log. Em execução direta, defina `CHURN_PUBLIC_DEMO=1` se for usar esse modo. Veja limites de implantação e monitoramento em [V3_DECISAO](docs/V3_DECISAO.md). Nenhum endereço hospedado foi publicado.
+O Dockerfile não instala notebook nem copia o dataset. Configure o host autorizado antes de qualquer exposição pública; estes comandos vinculam a porta do **host** somente a loopback. A imagem habilita o modo de demonstração (45 requisições/minuto por processo, corpo máximo de 128 KiB e lote máximo de 100) e desativa o access log. Em execução direta, defina `CHURN_PUBLIC_DEMO=1` se for usar esse modo. Veja limites de implantação e monitoramento em [V3_DECISAO](docs/V3_DECISAO.md). Nenhum endereço hospedado foi publicado. A V3 tem **67 testes Python**; há também cenários no navegador e um smoke test real da imagem na [CI de referência da V3](https://github.com/LuanGabriel12/customer-churn-ml/actions/runs/49883081758). O smoke test do contêiner não equivale a hospedagem nem a teste de carga.
 
 ### Demonstração com recrutador em 90 segundos
 
@@ -81,10 +85,9 @@ O Dockerfile não instala notebook nem copia o dataset. Configure o host autoriz
 
 ---
 
-## Referência da V2
+## Referência histórica da V2
 
-
-**Quick overview (EN).** Customer churn risk analysis on the public IBM Telco dataset. A scikit-learn pipeline and four FastAPI endpoints are backed by 60 documented pytest tests. On the historical test split, logistic regression reached 80.55% accuracy and 55.88% recall; these are not production results.
+**V2 historical reference (EN).** Customer churn risk analysis on the public IBM Telco dataset. A scikit-learn pipeline and four FastAPI endpoints are backed by 60 documented pytest tests. On the historical test split, logistic regression reached 80.55% accuracy and 55.88% recall; these are not production results.
 
 [API contract and local examples](docs/API_REFERENCE.md) · [Model comparison](reports/model_comparison.csv) · [Data setup](data/README.md)
 
