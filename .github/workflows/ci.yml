@@ -47,9 +47,12 @@ jobs:
       - run: docker build -t churn-intelligence:test .
       - name: Smoke test the local-only container
         run: |
-          docker run -d --name churn-test -p 127.0.0.1:8765:8000 churn-intelligence:test
+          docker run -d --memory=512m --memory-swap=512m --name churn-test -p 127.0.0.1:8765:8000 churn-intelligence:test
           trap 'docker logs churn-test; docker rm -f churn-test' EXIT
           curl --fail --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/health
           curl --fail http://127.0.0.1:8765/demo
           curl --fail http://127.0.0.1:8765/demo/validation.json -o /tmp/churn-validation.json
           curl --fail -H 'Content-Type: application/json' -d @examples/profile-a.json http://127.0.0.1:8765/predict
+          curl --fail -H 'Content-Type: application/json' -d @examples/batch.json http://127.0.0.1:8765/predict/batch
+          docker stats --no-stream churn-test
+          test "$(docker inspect --format '{{.State.OOMKilled}}' churn-test)" = false

@@ -1,10 +1,10 @@
 # Customer Churn Intelligence V3
 
-Previsão de cancelamento na FastAPI, com um laboratório de decisões em português. Três perfis fictícios permitem testar a API individualmente ou em lote. A simulação muda o **limiar de contato**, sem recalcular a probabilidade ou alterar a classificação original.
+Previsão de cancelamento na FastAPI, com um laboratório de decisões em português. Três perfis fictícios permitem testar a API individualmente ou em lote. A simulação muda o **limiar de contato**, sem recalcular a probabilidade ou alterar a classificação original. Ao editar, restaurar ou trocar o perfil ou a seleção do lote, a interface limpa a previsão anterior e ignora respostas atrasadas.
 
 **Quick overview (EN).** Customer churn risk scored by a scikit-learn pipeline and served by FastAPI. The Portuguese demo uses editable fictional profiles, batch inference and a threshold simulator fed by aggregate internal validation results. Cost-sensitive thresholds were chosen on development-only out-of-fold predictions and evaluated on a separate internal holdout. The legacy four API contracts and model remain unchanged. The demo does not estimate causal retention impact, production performance or ROI.
 
-[Metodologia e roteiro de 90 s](docs/V3_DECISAO.md) · [Comparação e validação V2 × V3](reports/V3_VALIDACAO.md) · [CSV de comparação](reports/decision/comparison.csv) · [Curvas por limiar](reports/decision/validation_curve.csv) · [Contrato da API](docs/API_REFERENCE.md)
+[Metodologia e roteiro de 90 s](docs/V3_DECISAO.md) · [Comparação e validação V2 × V3](reports/V3_VALIDACAO.md) · [Auditoria independente](reports/AUDITORIA_V3.md) · [CSV de comparação](reports/decision/comparison.csv) · [Curvas por limiar](reports/decision/validation_curve.csv) · [Contrato da API](docs/API_REFERENCE.md)
 
 [![Demonstração real em desktop, com lote e simulação 3:1](docs/images/v3-desktop.png)](docs/images/v3-desktop.png)
 

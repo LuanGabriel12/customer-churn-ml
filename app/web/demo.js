@@ -59,9 +59,21 @@ for (const [index,[key,[label,choices]]] of Object.entries(formFields).entries()
   control.addEventListener("input",()=>{profiles[current][key]=typeof base[key]==="number"?
       (control.value===""?null:Number(control.value)):control.value;});
 }
+let revision = 0;
+function invalidateResults(){
+  revision++;
+  latest = [];
+  text("predictions","Para ver o resultado atual, calcule a previsão.");
+}
+function edited(){
+  invalidateResults();
+  status("Dados alterados. Calcule uma nova previsão.");
+}
+get("predict-form").addEventListener("input",event=>{if(event.target!==get("profile"))edited();});
+get("checks").addEventListener("change",edited);
 function loadProfile(){for(const key in controls){controls[key].value=profiles[current][key]??"";}}
-get("profile").addEventListener("change",(event)=>{current=Number(event.target.value);loadProfile();});
-get("reset").addEventListener("click",()=>{profiles[current]={...examples[current].payload};loadProfile();status("Perfil restaurado.");});
+get("profile").addEventListener("change",(event)=>{current=Number(event.target.value);loadProfile();edited();});
+get("reset").addEventListener("click",()=>{profiles[current]={...examples[current].payload};loadProfile();invalidateResults();status("Perfil restaurado.");});
 loadProfile();
 
 function status(message,error=false){
@@ -109,6 +121,8 @@ function valid(i){
   return ["tenure","MonthlyCharges","TotalCharges"].every(k=>p[k]!==null&&Number.isFinite(p[k])&&p[k]>=0)&&Number.isInteger(p.tenure);
 }
 async function predict(indices,batch){
+  invalidateResults();
+  const requestRevision = revision;
   if(!indices.length){status("Selecione ao menos um perfil para o lote.",true);return;}
   if(indices.length>100){status("O lote aceita no máximo 100 perfis.",true);return;}
   const invalid=indices.find(i=>!valid(i));
@@ -123,13 +137,15 @@ async function predict(indices,batch){
     const response=await fetch(batch?"/predict/batch":"/predict",{
       method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify(batch?{clientes:indices.map(i=>profiles[i])}:profiles[indices[0]]),signal:timeout.signal});
+    if(requestRevision!==revision)return;
     if(!response.ok){status(statuses[response.status]??"O serviço não respondeu como esperado.",true);return;}
     const payload=await response.json(), results=batch?payload.previsoes:[payload];
+    if(requestRevision!==revision)return;
     latest=indices.map((i,j)=>({name:examples[i].name,result:results[j]}));
     decision();status(batch?"Previsões em lote concluídas.":"Previsão concluída.");
-  }catch{status("Não foi possível conectar ao serviço de previsão. Tente novamente.",true);}
+  }catch{if(requestRevision===revision)status("Não foi possível conectar ao serviço de previsão. Tente novamente.",true);}
   finally{clearTimeout(timeoutId);get("predict").disabled=false;get("batch").disabled=false;}
 }
 get("predict-form").addEventListener("submit",(event)=>{event.preventDefault();predict([current],false);});
-get("predict-form").addEventListener("invalid",()=>status("Revise os campos destacados no formulário.",true),true);
+get("predict-form").addEventListener("invalid",()=>{invalidateResults();status("Revise os campos destacados no formulário.",true);},true);
 get("batch").addEventListener("click",()=>predict(Array.from(get("checks").querySelectorAll("input:checked"),e=>Number(e.value)),true));
