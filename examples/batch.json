@@ -1,0 +1,46 @@
+{
+  "clientes": [
+    {
+      "tenure": 12,
+      "MonthlyCharges": 70.5,
+      "TotalCharges": 846,
+      "gender": "Female",
+      "SeniorCitizen": 0,
+      "Partner": "No",
+      "Dependents": "No",
+      "PhoneService": "Yes",
+      "MultipleLines": "No",
+      "InternetService": "Fiber optic",
+      "OnlineSecurity": "No",
+      "OnlineBackup": "Yes",
+      "DeviceProtection": "No",
+      "TechSupport": "No",
+      "StreamingTV": "No",
+      "StreamingMovies": "No",
+      "Contract": "Month-to-month",
+      "PaperlessBilling": "Yes",
+      "PaymentMethod": "Electronic check"
+    },
+    {
+      "tenure": 60,
+      "MonthlyCharges": 25,
+      "TotalCharges": 1500,
+      "gender": "Male",
+      "SeniorCitizen": 0,
+      "Partner": "Yes",
+      "Dependents": "Yes",
+      "PhoneService": "Yes",
+      "MultipleLines": "No",
+      "InternetService": "No",
+      "OnlineSecurity": "No internet service",
+      "OnlineBackup": "No internet service",
+      "DeviceProtection": "No internet service",
+      "TechSupport": "No internet service",
+      "StreamingTV": "No internet service",
+      "StreamingMovies": "No internet service",
+      "Contract": "Two year",
+      "PaperlessBilling": "Yes",
+      "PaymentMethod": "Credit card (automatic)"
+    }
+  ]
+}

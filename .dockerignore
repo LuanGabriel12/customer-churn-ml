@@ -1,0 +1,16 @@
+**
+!app/
+!app/**
+!src/
+!src/**
+!models/
+!models/churn_pipeline.joblib
+!models/model_metadata.json
+!reports/
+!reports/decision/
+!reports/decision/validation.json
+!reports/decision/validation_chart.svg
+!requirements-runtime.txt
+!security-constraints.txt
+**/__pycache__/
+**/*.pyc

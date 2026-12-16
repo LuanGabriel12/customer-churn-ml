@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 
+from app.demo import install_demo
 from app.schemas import (
     ClienteChurn,
     InfoModelo,
@@ -216,3 +217,6 @@ def predicao_em_lote(lote: LoteClientesChurn):
         "total_clientes": len(previsoes),
         "previsoes": previsoes,
     }
+
+# Dedicated demo routes sit outside the existing OpenAPI business contract.
+install_demo(app)

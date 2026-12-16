@@ -37,3 +37,19 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install pip-audit==2.10.1
       - run: python -m pip_audit --strict --vulnerability-service osv -r requirements.txt
+
+  container-smoke:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t churn-intelligence:test .
+      - name: Smoke test the local-only container
+        run: |
+          docker run -d --name churn-test -p 127.0.0.1:8765:8000 churn-intelligence:test
+          trap 'docker logs churn-test; docker rm -f churn-test' EXIT
+          curl --fail --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/health
+          curl --fail http://127.0.0.1:8765/demo
+          curl --fail http://127.0.0.1:8765/demo/validation.json -o /tmp/churn-validation.json
+          curl --fail -H 'Content-Type: application/json' -d @examples/profile-a.json http://127.0.0.1:8765/predict

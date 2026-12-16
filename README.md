@@ -1,4 +1,88 @@
-# Customer Churn Intelligence V2
+# Customer Churn Intelligence V3
+
+Previsão de cancelamento na FastAPI, com um laboratório de decisões em português. Três perfis fictícios permitem testar a API individualmente ou em lote. A simulação muda o **limiar de contato**, sem recalcular a probabilidade ou alterar a classificação original.
+
+**Quick overview (EN).** Customer churn risk scored by a scikit-learn pipeline and served by FastAPI. The Portuguese demo uses editable fictional profiles, batch inference and a threshold simulator fed by aggregate internal validation results. Cost-sensitive thresholds were chosen on development-only out-of-fold predictions and evaluated on a separate internal holdout. The legacy four API contracts and model remain unchanged. The demo does not estimate causal retention impact, production performance or ROI.
+
+[Metodologia e roteiro de 90 s](docs/V3_DECISAO.md) · [Comparação e validação V2 × V3](reports/V3_VALIDACAO.md) · [CSV de comparação](reports/decision/comparison.csv) · [Curvas por limiar](reports/decision/validation_curve.csv) · [Contrato da API](docs/API_REFERENCE.md)
+
+[![Demonstração real em desktop, com lote e simulação 3:1](docs/images/v3-desktop.png)](docs/images/v3-desktop.png)
+
+[Captura em viewport móvel de 390 px](docs/images/v3-mobile.png). As imagens são de uma execução real no Chrome, com perfis fictícios.
+
+## Testar localmente
+
+Em Python 3.12 ou 3.14, com o ambiente virtual ativado:
+
+```console
+python -m pip install -r requirements-runtime.txt
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Abra **http://127.0.0.1:8000/demo**. **http://127.0.0.1:8000/docs** mostra o contrato original. A demonstração não precisa do CSV para iniciar: lê o artefato V2 confiável já versionado e os indicadores agregados da V3. Não forneça dados pessoais.
+
+```console
+curl -fsS http://127.0.0.1:8000/health
+curl -fsS http://127.0.0.1:8000/model-info
+curl -fsS -H "Content-Type: application/json" --data-binary @examples/profile-a.json http://127.0.0.1:8000/predict
+curl -fsS -H "Content-Type: application/json" --data-binary @examples/batch.json http://127.0.0.1:8000/predict/batch
+curl -fsS http://127.0.0.1:8000/demo/metrics
+```
+
+No PowerShell, use `curl.exe` e, se necessário, passe os argumentos de arquivo como `'@examples/profile-a.json'`. `/demo/metrics` é diagnóstico local. As quatro rotas de negócio seguem o [contrato V2](docs/API_REFERENCE.md), com lote entre 1 e 100, HTTP 422 para dados inválidos e 503 quando falta o modelo. A classificação original continua vindo de `model.predict`. A decisão da interface usa `probabilidade_churn >= limiar` e pode divergir intencionalmente.
+
+### Arquitetura
+
+```text
+HTML / CSS / JavaScript ── JSON → FastAPI → Pydantic → pipeline V2 (joblib)
+        │                                    ↳ previsão e classe positiva Yes
+        └── agregado de validação ← scripts offline ← desenvolvimento + validação interna
+                    ↳ simulação do limiar / custo, sem um segundo modelo no navegador
+```
+
+A rotina experimental usa 5.634 linhas do treino original, subdivididas em **4.225 desenvolvimento** e **1.409 validação independente**, de forma estratificada (semente 42). As 1.409 linhas do teste histórico não selecionam nem avaliam os limiares da V3. Cada uma das cinco divisões do desenvolvimento ajusta a pipeline completa só nas linhas do próprio treino, incluindo imputação, escala e one-hot. A avaliação usa o mesmo algoritmo ajustado no desenvolvimento, não a mesma instância do modelo V2 servido pela API.
+
+### Resultado na validação interna
+
+Custo simulado = FP × 1 + FN × razão; custo por mil = custo × 1.000 / 1.409. Contatos = TP + FP; nenhum custo ou efeito de intervenção foi medido.
+
+| FN:FP | Política | Limiar | Precisão | Recall | F1 | FP | FN | Contatos | Custo por mil |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1:1 | Referência | 0,50 | 65,79% | 53,48% | 59,00% | 104 | 174 | 304 | 197,30 |
+| 1:1 | Por custo | 0,53 | 67,99% | 50,53% | 57,98% | 89 | 185 | 278 | 194,46 |
+| 3:1 | Referência | 0,50 | 65,79% | 53,48% | 59,00% | 104 | 174 | 304 | 444,29 |
+| 3:1 | Por custo | 0,24 | 50,00% | 81,28% | 61,91% | 304 | 70 | 608 | 364,80 |
+| 5:1 | Referência | 0,50 | 65,79% | 53,48% | 59,00% | 104 | 174 | 304 | 691,27 |
+| 5:1 | Por custo | 0,16 | 43,34% | 88,77% | 58,25% | 434 | 42 | 766 | 457,06 |
+
+![Curvas de validação com limiares e métricas por cenário](reports/decision/validation_chart.svg)
+
+O limiar maior vence empate de custo na grade 0,00–1,00 (passo 0,01), favorecendo menos contatos. A curva de validação descreve o comportamento observado, não serve para selecionar outro limiar e ainda declarar avaliação independente. Uma oferta também custa em um verdadeiro positivo; para medir efeito e benefício líquido, é preciso comparar grupos com e sem tratamento e observar custos efetivos.
+
+### Reproduzir análise, testes e pacote de implantação
+
+```console
+python -m pip install -r requirements.txt
+python scripts/download_data.py
+python -m src.modeling.decision
+python -m pytest -q
+docker build -t churn-intelligence:v3 .
+docker run --rm -p 127.0.0.1:8000:8000 churn-intelligence:v3
+```
+
+O Dockerfile não instala notebook nem copia o dataset. Configure o host autorizado antes de qualquer exposição pública; estes comandos vinculam a porta do **host** somente a loopback. A imagem habilita o modo de demonstração (45 requisições/minuto por processo, corpo máximo de 128 KiB e lote máximo de 100) e desativa o access log. Em execução direta, defina `CHURN_PUBLIC_DEMO=1` se for usar esse modo. Veja limites de implantação e monitoramento em [V3_DECISAO](docs/V3_DECISAO.md). Nenhum endereço hospedado foi publicado.
+
+### Demonstração com recrutador em 90 segundos
+
+1. **0–20 s:** abra `/demo`, mantenha o perfil A e preveja. Mostre a probabilidade retornada pela API.
+2. **20–45 s:** com 3:1, aplique o limiar recomendado. A probabilidade não muda; na validação, FN cai de 174 para 70 e contatos sobem de 304 para 608.
+3. **45–65 s:** rode o lote e compare os três perfis. Explique por que uma intervenção pode custar mesmo em acertos.
+4. **65–90 s:** abra os CSVs e os testes. Explique as três partições e que o teste histórico da V2 não foi usado na decisão da V3.
+
+---
+
+## Referência da V2
+
 
 **Quick overview (EN).** Customer churn risk analysis on the public IBM Telco dataset. A scikit-learn pipeline and four FastAPI endpoints are backed by 60 documented pytest tests. On the historical test split, logistic regression reached 80.55% accuracy and 55.88% recall; these are not production results.
 
