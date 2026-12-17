@@ -1,6 +1,6 @@
 # Etapa 08 | Preparação para Render Free
 
-**Preparado, não hospedado.** O [Blueprint](../render.yaml) descreve um serviço web Docker Free, sem disco, banco, grupos de segredos ou gatilho automático de deploy. Adicionar o arquivo ao Git não cria recursos. Confirmar a criação pelo painel pode iniciar o primeiro deploy mesmo com `autoDeployTrigger: "off"`.
+**Preparado, não hospedado.** O [Blueprint](../render.yaml) descreve um serviço web Docker Free, sem disco, banco, grupos de segredos ou gatilho automático de deploy. Adicionar o arquivo ao Git não cria recursos. Confirmar a criação pelo painel pode iniciar o primeiro deploy mesmo com `autoDeployTrigger: "off"`. O Blueprint ainda aponta para `feat/customer-churn-v3`: integrar o PR em `main` não troca essa origem nem cria um serviço. Não apague a branch enquanto ela for referência de um serviço futuro; alinhe a origem e o commit separadamente, com autorização.
 
 ## Validação reproduzível em loopback
 

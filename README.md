@@ -6,6 +6,8 @@ Previsão de cancelamento na FastAPI, com um laboratório de decisões em portug
 
 **Quick overview (EN).** Customer churn risk scored by a scikit-learn pipeline and served by FastAPI. The Portuguese demo uses editable fictional profiles, batch inference and a threshold simulator fed by aggregate internal validation results. Cost-sensitive thresholds were chosen on development-only out-of-fold predictions and evaluated on a separate internal holdout. The legacy four API contracts and model remain unchanged. The demo does not estimate causal retention impact, production performance or ROI.
 
+**Evidências rápidas:** [tabela da validação interna](#resultado-na-validação-interna) · [teste de API: entrada inválida retorna HTTP 422](tests/test_api.py#L137-L146) · [Playwright: descarta resposta atrasada após editar o perfil](scripts/browser_smoke.cjs#L62-L70).
+
 [Metodologia e roteiro de 90 s](docs/V3_DECISAO.md) · [Comparação e validação V2 × V3](reports/V3_VALIDACAO.md) · [Auditoria independente](reports/AUDITORIA_V3.md) · [CSV de comparação](reports/decision/comparison.csv) · [Curvas por limiar](reports/decision/validation_curve.csv) · [Contrato da API](docs/API_REFERENCE.md)
 
 [![Demonstração real em desktop, com lote e simulação 3:1](docs/images/v3-desktop.png)](docs/images/v3-desktop.png)
@@ -74,7 +76,18 @@ docker build -t churn-intelligence:v3 .
 docker run --rm -p 127.0.0.1:8000:8000 churn-intelligence:v3
 ```
 
-O Dockerfile não instala notebook nem copia o dataset. Configure o host autorizado antes de qualquer exposição pública; estes comandos vinculam a porta do **host** somente a loopback. A imagem habilita o modo de demonstração (45 requisições/minuto por processo, corpo máximo de 128 KiB e lote máximo de 100) e desativa o access log. Em execução direta, defina `CHURN_PUBLIC_DEMO=1` se for usar esse modo. Veja limites de implantação e monitoramento em [V3_DECISAO](docs/V3_DECISAO.md). Nenhum endereço hospedado foi publicado. A V3 tem **68 testes Python**; há também cenários no navegador e um smoke test real da imagem na [CI de referência da V3](https://github.com/LuanGabriel12/customer-churn-ml/actions/runs/49883081758). O smoke test do contêiner não equivale a hospedagem nem a teste de carga. A raiz redireciona para `/demo` (HTTP 307), sem mudar os quatro endpoints da API. A [Etapa 08](docs/ETAPA08_RENDER.md) documenta o teste local do modo público e a configuração [Render Free](render.yaml); nenhum serviço foi criado.
+O Dockerfile não instala notebook nem copia o dataset. Configure o host autorizado antes de qualquer exposição pública; estes comandos vinculam a porta do **host** somente a loopback. A imagem habilita o modo de demonstração (45 requisições/minuto por processo, corpo máximo de 128 KiB e lote máximo de 100) e desativa o access log. Em execução direta, defina `CHURN_PUBLIC_DEMO=1` se for usar esse modo. Veja limites de implantação e monitoramento em [V3_DECISAO](docs/V3_DECISAO.md). Nenhum endereço hospedado foi publicado. A V3 tem **68 testes Python**; há também cenários no navegador e um smoke test real da imagem na [CI de referência da V3](https://github.com/LuanGabriel12/customer-churn-ml/actions/runs/49939706245). O smoke test do contêiner não equivale a hospedagem nem a teste de carga. A raiz redireciona para `/demo` (HTTP 307), sem mudar os quatro endpoints da API. A [Etapa 08](docs/ETAPA08_RENDER.md) documenta o teste local do modo público e a configuração [Render Free](render.yaml); nenhum serviço foi criado.
+
+### Verificação separada da interface
+
+O [smoke test Playwright](scripts/browser_smoke.cjs) não faz parte dos 68 testes do pytest. Com a demo local rodando como acima, instale Playwright e axe-core em uma pasta de ferramentas separada; aponte `NODE_PATH` para o `node_modules` dela e rode:
+
+```console
+# Bash; substitua /caminho/das/ferramentas e /caminho/do/chromium.
+NODE_PATH=/caminho/das/ferramentas/node_modules CHURN_CHROME=/caminho/do/chromium CHURN_DEMO_URL=http://127.0.0.1:8000 CHURN_SCREENSHOTS="$(mktemp -d)" node scripts/browser_smoke.cjs
+```
+
+No navegador, o script simula respostas 429/503 para checar as mensagens da interface. Para verificar 413/429 reais no modo público em loopback, use `python scripts/check_public_local.py`.
 
 ### Demonstração com recrutador em 90 segundos
 
@@ -86,6 +99,8 @@ O Dockerfile não instala notebook nem copia o dataset. Configure o host autoriz
 ---
 
 ## Referência histórica da V2
+
+O bloco a seguir, até “Fim da referência histórica da V2”, preserva o contexto anterior. As contagens e métricas deste bloco não são resultados da V3.
 
 **V2 historical reference (EN).** Customer churn risk analysis on the public IBM Telco dataset. A scikit-learn pipeline and four FastAPI endpoints are backed by 60 documented pytest tests. On the historical test split, logistic regression reached 80.55% accuracy and 55.88% recall; these are not production results.
 
@@ -331,7 +346,7 @@ python -m src.modeling.train
 python -m src.analytics.customer_analysis
 python -m src.analytics.risk_ranking
 
-# 6. Rodar a suíte completa de 60 testes automatizados
+# 6. Rodar a suíte (a revisão V2 documentava 60 testes)
 python -m pytest -v
 
 # 7. Subir a API local e abrir a documentação interativa
@@ -341,7 +356,7 @@ python -m uvicorn app.main:app --reload
 
 *(No Linux/macOS, ative o ambiente com `source .venv/bin/activate`.)*
 
-> **Segurança e integridade de artefatos:** Arquivos `.joblib` utilizam serialização `pickle` do Python internamente e podem executar código arbitrário se forem adulterados. Carregue exclusivamente o artefato gerado por `python -m src.modeling.train` ou proveniente de fonte explicitamente confiável. A API valida automaticamente a correspondência entre `models/churn_pipeline.joblib` e `models/model_metadata.json` (`modelo_sha256`, etapas, classes e features) e não expõe caminhos locais em respostas HTTP de erro.
+> **Segurança e integridade de artefatos:** Arquivos `.joblib` utilizam serialização `pickle` do Python internamente e podem executar código arbitrário se forem adulterados. Carregue exclusivamente o artefato gerado por `python -m src.modeling.train` ou proveniente de fonte explicitamente confiável. A API confere a correspondência com os metadados **após** desserializar o modelo. Esse SHA-256 não autentica o arquivo nem torna um artefato desconhecido seguro. As respostas HTTP de erro não expõem caminhos locais.
 
 > **Dataset:** amostra atribuída à IBM. O CSV não integra a árvore atual; instruções de obtenção, verificação e condições estão em [`data/README.md`](data/README.md).
 
@@ -400,10 +415,12 @@ customer-churn-ml/
 
 ---
 
+**Fim da referência histórica da V2.**
+
 ## Autor
 
 **Luan Gabriel** · Estudante de Inteligência Artificial e Machine Learning na UNIASSELVI · [GitHub](https://github.com/LuanGabriel12)
 
 ## Licença do código
 
-O código-fonte original de titularidade de Luan Gabriel é disponibilizado sob a [licença MIT](LICENSE). Datasets e materiais de terceiros não estão incluídos; consulte o [escopo da licença](LICENSE-SCOPE.md).
+O código-fonte original de titularidade de Luan Gabriel é disponibilizado sob a [licença MIT](LICENSE). A MIT não abrange o dataset, o modelo treinado ou outros materiais de terceiros. O CSV bruto não está na árvore atual, mas continua em commits históricos; consulte o [escopo da licença](LICENSE-SCOPE.md) e as [notas sobre os dados](data/README.md).
