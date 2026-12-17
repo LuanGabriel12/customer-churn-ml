@@ -37,3 +37,22 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install pip-audit==2.10.1
       - run: python -m pip_audit --strict --vulnerability-service osv -r requirements.txt
+
+  container-smoke:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t churn-intelligence:test .
+      - name: Smoke test the local-only container
+        run: |
+          docker run -d --memory=512m --memory-swap=512m --name churn-test \
+            -e OPENBLAS_NUM_THREADS=1 -e OMP_NUM_THREADS=1 -e MKL_NUM_THREADS=1 \
+            -p 127.0.0.1:8765:8000 churn-intelligence:test
+          trap 'docker inspect --format "{{json .State}}" churn-test; docker logs churn-test; docker rm -f churn-test' EXIT
+          test "$(docker inspect --format '{{.HostConfig.Memory}}/{{.HostConfig.MemorySwap}}' churn-test)" = '536870912/536870912'
+          python3 scripts/check_public_local.py --port 8765
+          docker stats --no-stream churn-test
+          docker exec churn-test sh -c 'if [ -r /sys/fs/cgroup/memory.peak ]; then printf "cgroup peak bytes: "; cat /sys/fs/cgroup/memory.peak; fi'
+          test "$(docker inspect --format '{{.State.Running}}/{{.State.OOMKilled}}' churn-test)" = 'true/false'

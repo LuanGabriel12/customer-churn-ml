@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Churn Intelligence V3 · Laboratório de decisão</title>
+  <link rel="stylesheet" href="/demo/assets/style.css">
+  <script src="/demo/assets/demo.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#principal">Pular para a demonstração</a>
+  <header class="mast">
+    <div class="wrap">
+      <p class="kicker">CUSTOMER CHURN INTELLIGENCE <span>V3</span></p>
+      <h1>Prever é diferente<br>de decidir.</h1>
+      <p>Teste perfis fictícios, compare o custo de decisões e veja como o limiar muda quem seria sinalizado para contato.</p>
+      <a href="/docs">Documentação da API</a>
+    </div>
+  </header>
+  <main class="wrap" id="principal">
+    <p class="notice"><strong>Use somente dados fictícios.</strong> O modelo estima risco de cancelamento. Ele não sabe se uma oferta evitaria o cancelamento.</p>
+    <div class="workspace">
+      <section class="card" aria-labelledby="inputs">
+        <p class="eyebrow">01 / ENTRADA</p><h2 id="inputs">Perfis de demonstração</h2>
+        <p>Selecione e edite um cenário. As mudanças ficam nesta aba até recarregar.</p>
+        <form id="predict-form">
+          <div class="profile-row">
+            <label for="profile">Perfil fictício<select id="profile"></select></label>
+            <button type="button" id="reset" class="secondary">Restaurar perfil</button>
+          </div>
+          <fieldset><legend>Contrato e cobrança</legend><div class="fields" id="key-fields"></div></fieldset>
+          <details><summary>Editar demais características</summary><div class="fields" id="other-fields"></div></details>
+          <p><button id="predict" type="submit">Prever perfil</button></p>
+        </form>
+        <fieldset id="batch-options"><legend>Previsão em lote</legend>
+          <p>Selecione perfis para uma requisição. Neste painel até 3; a API aceita 1 a 100.</p>
+          <div id="checks"></div>
+          <p><button id="batch" class="secondary" type="button">Prever lote</button></p>
+        </fieldset>
+        <p class="status" id="prediction-status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="card" aria-labelledby="simulation">
+        <p class="eyebrow">02 / DECISÃO</p><h2 id="simulation">Simular um limiar</h2>
+        <p>A FastAPI calcula a probabilidade. Abaixo, troque a regra de contato sem recalcular o risco.</p>
+        <div class="decision-controls">
+          <label for="ratio">Custo FN:FP<select id="ratio"><option value="1">1:1</option><option value="3" selected>3:1</option><option value="5">5:1</option></select></label>
+          <button id="use-recommended" type="button" class="secondary" disabled>Usar limiar por custo</button>
+        </div>
+        <label for="threshold" class="range-label">Limiar de contato <output id="threshold-value" for="threshold">50%</output></label>
+        <input id="threshold" type="range" min="0" max="100" step="1" value="50">
+        <p class="small">A simulação sinaliza quando probabilidade ≥ limiar.</p>
+        <div id="predictions" aria-live="polite"><p>A previsão aparece aqui.</p></div>
+        <hr>
+        <h3>O que muda no conjunto de validação?</h3>
+        <p id="metrics-status" class="small" role="status">Carregando as métricas da validação…</p>
+        <dl class="kpis">
+          <div><dt>Contatos simulados</dt><dd id="flagged">—</dd></div>
+          <div><dt>Falsos negativos</dt><dd id="fn">—</dd></div>
+          <div><dt>Custo por mil</dt><dd id="cost">—</dd></div>
+        </dl>
+        <p id="change" class="small"></p>
+        <p class="small">As métricas usam uma partição interna separada, com a mesma pipeline ajustada só no desenvolvimento. A previsão ao vivo usa o modelo V2, ajustado em todo o treino original.</p>
+      </section>
+    </div>
+    <section class="card evidence" aria-labelledby="evidence-title">
+      <p class="eyebrow">03 / EVIDÊNCIA</p><h2 id="evidence-title">Compare as políticas</h2>
+      <p>FN é um cancelamento não sinalizado; FP, um contato com cliente que não cancelaria. Os custos são unidades hipotéticas, não receita.</p>
+      <p class="small">Em telas pequenas, role a tabela para ver todas as métricas.</p>
+      <div class="scroll" role="region" aria-label="Tabela de métricas de validação" tabindex="0">
+      <table>
+        <caption>Validação interna independente · referência versus limiar selecionado no desenvolvimento</caption>
+        <thead><tr><th scope="col">Política</th><th scope="col">Limiar</th><th scope="col">Precisão</th><th scope="col">Recall</th><th scope="col">F1</th><th scope="col">FP</th><th scope="col">FN</th><th scope="col">Contatos</th><th scope="col">Custo / mil</th></tr></thead>
+        <tbody id="comparison"></tbody>
+      </table></div>
+      <details><summary>Ver gráfico de todas as razões</summary><img loading="lazy" src="/demo/validation.svg" alt="Curvas de precisão, recall, F1, falsos positivos, falsos negativos, contatos e custo por mil em cada limiar. A tabela acima apresenta valores nos limiares comparados."></details>
+      <p class="small">Um contato ou desconto pode custar mesmo quando o cliente de fato cancelaria. O simulador não inclui esse custo nos acertos e não demonstra efeito causal ou retorno financeiro.</p>
+    </section>
+  </main>
+  <footer class="wrap">Demonstração educacional · IBM Telco Customer Churn · Sem dados pessoais nos exemplos</footer>
+</body></html>

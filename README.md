@@ -1,6 +1,108 @@
-# Customer Churn Intelligence V2
+# Customer Churn Intelligence V3
 
-**Quick overview (EN).** Customer churn risk analysis on the public IBM Telco dataset. A scikit-learn pipeline and four FastAPI endpoints are backed by 60 documented pytest tests. On the historical test split, logistic regression reached 80.55% accuracy and 55.88% recall; these are not production results.
+**Quantos clientes a equipe consegue contatar?** Na validação interna com 1.409 clientes, baixar o limiar de 0,50 para 0,24 reduziu os falsos negativos de 174 para 70 e dobrou os clientes sinalizados de 304 para 608. No cenário 3:1, o custo simulado caiu 17,89%. O ganho simulado exige o dobro da capacidade de contato; não é uma comparação sob o mesmo orçamento. O estudo não mediu cancelamentos evitados.
+
+Previsão de cancelamento na FastAPI, com um laboratório de decisões em português. Três perfis fictícios permitem testar a API individualmente ou em lote. A simulação muda o **limiar de contato**, sem recalcular a probabilidade ou alterar a classificação original. Ao editar, restaurar ou trocar o perfil ou a seleção do lote, a interface limpa a previsão anterior e ignora respostas atrasadas.
+
+**Quick overview (EN).** Customer churn risk scored by a scikit-learn pipeline and served by FastAPI. The Portuguese demo uses editable fictional profiles, batch inference and a threshold simulator fed by aggregate internal validation results. Cost-sensitive thresholds were chosen on development-only out-of-fold predictions and evaluated on a separate internal holdout. The legacy four API contracts and model remain unchanged. The demo does not estimate causal retention impact, production performance or ROI.
+
+**Evidências rápidas:** [tabela da validação interna](#resultado-na-validação-interna) · [teste de API: entrada inválida retorna HTTP 422](tests/test_api.py#L137-L146) · [Playwright: descarta resposta atrasada após editar o perfil](scripts/browser_smoke.cjs#L62-L70).
+
+[Metodologia e roteiro de 90 s](docs/V3_DECISAO.md) · [Comparação e validação V2 × V3](reports/V3_VALIDACAO.md) · [Auditoria independente](reports/AUDITORIA_V3.md) · [CSV de comparação](reports/decision/comparison.csv) · [Curvas por limiar](reports/decision/validation_curve.csv) · [Contrato da API](docs/API_REFERENCE.md)
+
+[![Demonstração real em desktop, com lote e simulação 3:1](docs/images/v3-desktop.png)](docs/images/v3-desktop.png)
+
+[Captura em viewport móvel de 390 px](docs/images/v3-mobile.png). As imagens são de uma execução real no Chrome, com perfis fictícios.
+
+## Testar localmente
+
+Em Python 3.12 ou 3.14, com o ambiente virtual ativado:
+
+```console
+python -m pip install -r requirements-runtime.txt
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Abra **http://127.0.0.1:8000/demo**. **http://127.0.0.1:8000/docs** mostra o contrato original. A demonstração não precisa do CSV para iniciar: lê o artefato V2 confiável já versionado e os indicadores agregados da V3. Não forneça dados pessoais.
+
+```console
+curl -fsS http://127.0.0.1:8000/health
+curl -fsS http://127.0.0.1:8000/model-info
+curl -fsS -H "Content-Type: application/json" --data-binary @examples/profile-a.json http://127.0.0.1:8000/predict
+curl -fsS -H "Content-Type: application/json" --data-binary @examples/batch.json http://127.0.0.1:8000/predict/batch
+curl -fsS http://127.0.0.1:8000/demo/metrics
+```
+
+No PowerShell, use `curl.exe` e, se necessário, passe os argumentos de arquivo como `'@examples/profile-a.json'`. `/demo/metrics` é diagnóstico local. As quatro rotas de negócio seguem o [contrato V2](docs/API_REFERENCE.md), com lote entre 1 e 100, HTTP 422 para dados inválidos e 503 quando falta o modelo. A classificação original continua vindo de `model.predict`. A decisão da interface usa `probabilidade_churn >= limiar` e pode divergir intencionalmente.
+
+### Arquitetura
+
+```text
+HTML / CSS / JavaScript ── JSON → FastAPI → Pydantic → pipeline V2 (joblib)
+        │                                    ↳ previsão e classe positiva Yes
+        └── agregado de validação ← scripts offline ← desenvolvimento + validação interna
+                    ↳ simulação do limiar / custo, sem um segundo modelo no navegador
+```
+
+A rotina experimental usa 5.634 linhas do treino original, subdivididas em **4.225 desenvolvimento** e **1.409 validação independente**, de forma estratificada (semente 42). As 1.409 linhas do teste histórico não selecionam nem avaliam os limiares da V3. Cada uma das cinco divisões do desenvolvimento ajusta a pipeline completa só nas linhas do próprio treino, incluindo imputação, escala e one-hot. A avaliação usa o mesmo algoritmo ajustado no desenvolvimento, não a mesma instância do modelo V2 servido pela API.
+
+### Resultado na validação interna
+
+Custo simulado = FP × 1 + FN × razão; custo por mil = custo × 1.000 / 1.409. Contatos = TP + FP; nenhum custo ou efeito de intervenção foi medido.
+
+| FN:FP | Política | Limiar | Precisão | Recall | F1 | FP | FN | Contatos | Custo por mil |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1:1 | Referência | 0,50 | 65,79% | 53,48% | 59,00% | 104 | 174 | 304 | 197,30 |
+| 1:1 | Por custo | 0,53 | 67,99% | 50,53% | 57,98% | 89 | 185 | 278 | 194,46 |
+| 3:1 | Referência | 0,50 | 65,79% | 53,48% | 59,00% | 104 | 174 | 304 | 444,29 |
+| 3:1 | Por custo | 0,24 | 50,00% | 81,28% | 61,91% | 304 | 70 | 608 | 364,80 |
+| 5:1 | Referência | 0,50 | 65,79% | 53,48% | 59,00% | 104 | 174 | 304 | 691,27 |
+| 5:1 | Por custo | 0,16 | 43,34% | 88,77% | 58,25% | 434 | 42 | 766 | 457,06 |
+
+![Curvas de validação com limiares e métricas por cenário](reports/decision/validation_chart.svg)
+
+O limiar maior vence empate de custo na grade 0,00–1,00 (passo 0,01), favorecendo menos contatos. A curva de validação descreve o comportamento observado, não serve para selecionar outro limiar e ainda declarar avaliação independente. Uma oferta também custa em um verdadeiro positivo; para medir efeito e benefício líquido, é preciso comparar grupos com e sem tratamento e observar custos efetivos.
+
+Se o limite de atendimento for 304 clientes, o ponto de referência a 0,50 cabe nesse limite; 0,24 não. Para avaliar uma política nova com orçamento fixo (por exemplo, os maiores scores), defina-a no desenvolvimento e avalie-a em dados separados. Para saber se o contato evita cancelamentos, compare a intervenção com um grupo de controle.
+
+### Reproduzir análise, testes e pacote de implantação
+
+```console
+python -m pip install -r requirements.txt
+python scripts/download_data.py
+python -m src.modeling.decision
+python -m pytest -q
+docker build -t churn-intelligence:v3 .
+docker run --rm -p 127.0.0.1:8000:8000 churn-intelligence:v3
+```
+
+O Dockerfile não instala notebook nem copia o dataset. Configure o host autorizado antes de qualquer exposição pública; estes comandos vinculam a porta do **host** somente a loopback. A imagem habilita o modo de demonstração (45 requisições/minuto por processo, corpo máximo de 128 KiB e lote máximo de 100) e desativa o access log. Em execução direta, defina `CHURN_PUBLIC_DEMO=1` se for usar esse modo. Veja limites de implantação e monitoramento em [V3_DECISAO](docs/V3_DECISAO.md). Nenhum endereço hospedado foi publicado. A V3 tem **68 testes Python**; há também cenários no navegador e um smoke test real da imagem na [CI de referência da V3](https://github.com/LuanGabriel12/customer-churn-ml/actions/runs/49939706245). O smoke test do contêiner não equivale a hospedagem nem a teste de carga. A raiz redireciona para `/demo` (HTTP 307), sem mudar os quatro endpoints da API. A [Etapa 08](docs/ETAPA08_RENDER.md) documenta o teste local do modo público e a configuração [Render Free](render.yaml); nenhum serviço foi criado.
+
+### Verificação separada da interface
+
+O [smoke test Playwright](scripts/browser_smoke.cjs) não faz parte dos 68 testes do pytest. Com a demo local rodando como acima, instale Playwright e axe-core em uma pasta de ferramentas separada; aponte `NODE_PATH` para o `node_modules` dela e rode:
+
+```console
+# Bash; substitua /caminho/das/ferramentas e /caminho/do/chromium.
+NODE_PATH=/caminho/das/ferramentas/node_modules CHURN_CHROME=/caminho/do/chromium CHURN_DEMO_URL=http://127.0.0.1:8000 CHURN_SCREENSHOTS="$(mktemp -d)" node scripts/browser_smoke.cjs
+```
+
+No navegador, o script simula respostas 429/503 para checar as mensagens da interface. Para verificar 413/429 reais no modo público em loopback, use `python scripts/check_public_local.py`.
+
+### Demonstração com recrutador em 90 segundos
+
+1. **0–20 s:** abra `/demo`, mantenha o perfil A e preveja. Mostre a probabilidade retornada pela API.
+2. **20–45 s:** com 3:1, aplique o limiar recomendado. A probabilidade não muda; na validação, FN cai de 174 para 70 e contatos sobem de 304 para 608.
+3. **45–65 s:** rode o lote e compare os três perfis. Explique por que uma intervenção pode custar mesmo em acertos.
+4. **65–90 s:** abra os CSVs e os testes. Explique as três partições e que o teste histórico da V2 não foi usado na decisão da V3.
+
+---
+
+## Referência histórica da V2
+
+O bloco a seguir, até “Fim da referência histórica da V2”, preserva o contexto anterior. As contagens e métricas deste bloco não são resultados da V3.
+
+**V2 historical reference (EN).** Customer churn risk analysis on the public IBM Telco dataset. A scikit-learn pipeline and four FastAPI endpoints are backed by 60 documented pytest tests. On the historical test split, logistic regression reached 80.55% accuracy and 55.88% recall; these are not production results.
 
 [API contract and local examples](docs/API_REFERENCE.md) · [Model comparison](reports/model_comparison.csv) · [Data setup](data/README.md)
 
@@ -244,7 +346,7 @@ python -m src.modeling.train
 python -m src.analytics.customer_analysis
 python -m src.analytics.risk_ranking
 
-# 6. Rodar a suíte completa de 60 testes automatizados
+# 6. Rodar a suíte (a revisão V2 documentava 60 testes)
 python -m pytest -v
 
 # 7. Subir a API local e abrir a documentação interativa
@@ -254,7 +356,7 @@ python -m uvicorn app.main:app --reload
 
 *(No Linux/macOS, ative o ambiente com `source .venv/bin/activate`.)*
 
-> **Segurança e integridade de artefatos:** Arquivos `.joblib` utilizam serialização `pickle` do Python internamente e podem executar código arbitrário se forem adulterados. Carregue exclusivamente o artefato gerado por `python -m src.modeling.train` ou proveniente de fonte explicitamente confiável. A API valida automaticamente a correspondência entre `models/churn_pipeline.joblib` e `models/model_metadata.json` (`modelo_sha256`, etapas, classes e features) e não expõe caminhos locais em respostas HTTP de erro.
+> **Segurança e integridade de artefatos:** Arquivos `.joblib` utilizam serialização `pickle` do Python internamente e podem executar código arbitrário se forem adulterados. Carregue exclusivamente o artefato gerado por `python -m src.modeling.train` ou proveniente de fonte explicitamente confiável. A API confere a correspondência com os metadados **após** desserializar o modelo. Esse SHA-256 não autentica o arquivo nem torna um artefato desconhecido seguro. As respostas HTTP de erro não expõem caminhos locais.
 
 > **Dataset:** amostra atribuída à IBM. O CSV não integra a árvore atual; instruções de obtenção, verificação e condições estão em [`data/README.md`](data/README.md).
 
@@ -313,10 +415,12 @@ customer-churn-ml/
 
 ---
 
+**Fim da referência histórica da V2.**
+
 ## Autor
 
 **Luan Gabriel** · Estudante de Inteligência Artificial e Machine Learning na UNIASSELVI · [GitHub](https://github.com/LuanGabriel12)
 
 ## Licença do código
 
-O código-fonte original de titularidade de Luan Gabriel é disponibilizado sob a [licença MIT](LICENSE). Datasets e materiais de terceiros não estão incluídos; consulte o [escopo da licença](LICENSE-SCOPE.md).
+O código-fonte original de titularidade de Luan Gabriel é disponibilizado sob a [licença MIT](LICENSE). A MIT não abrange o dataset, o modelo treinado ou outros materiais de terceiros. O CSV bruto não está na árvore atual, mas continua em commits históricos; consulte o [escopo da licença](LICENSE-SCOPE.md) e as [notas sobre os dados](data/README.md).

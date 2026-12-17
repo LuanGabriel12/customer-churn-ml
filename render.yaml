@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: luan-gabriel-churn-v3
+    runtime: docker
+    repo: https://github.com/LuanGabriel12/customer-churn-ml
+    branch: feat/customer-churn-v3
+    plan: free
+    autoDeployTrigger: "off"
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: CHURN_PUBLIC_DEMO
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"

@@ -1,0 +1,32 @@
+{
+  "desktop": "1440x1100",
+  "mobile": "390x844",
+  "keyboard": true,
+  "realSingleAndBatch": true,
+  "fixedProbability": true,
+  "invalid": true,
+  "emptyAndOverLimit422": true,
+  "simulated503and429": true,
+  "axeViolations": {
+    "desktop": 0,
+    "mobile": 0
+  },
+  "browser": "158.0.8127.0",
+  "source": "Revisão independente anexada, sem caminhos privados",
+  "verificacao_repetida_windows": {
+    "browser": "Chrome 159.0.8154.60",
+    "desktop_1440x1100": true,
+    "viewport_mov_el_390x844": true,
+    "edicao_restauracao_e_troca_invalidam": true,
+    "resposta_atrasada_descartada": true,
+    "axe_violations": {
+      "desktop": 0,
+      "mobile": 0
+    },
+    "pytest": {
+      "passed": 67,
+      "deprecation_warnings": 2
+    },
+    "pip_check": "ok"
+  }
+}
