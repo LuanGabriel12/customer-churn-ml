@@ -8,7 +8,7 @@ from collections import deque
 from pathlib import Path
 
 from fastapi import HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from src.config import RAIZ_PROJETO
 
@@ -115,6 +115,10 @@ def install_demo(app):
 
     counters = {}
     app.add_middleware(Middleware)
+
+    @app.get("/", include_in_schema=False)
+    def entrypoint():
+        return RedirectResponse(url="/demo", status_code=307)
 
     @app.get("/demo", include_in_schema=False)
     def demo():

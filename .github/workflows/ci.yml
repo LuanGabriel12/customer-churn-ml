@@ -47,22 +47,12 @@ jobs:
       - run: docker build -t churn-intelligence:test .
       - name: Smoke test the local-only container
         run: |
-          docker run -d --memory=512m --memory-swap=512m --name churn-test -p 127.0.0.1:8765:8000 churn-intelligence:test
+          docker run -d --memory=512m --memory-swap=512m --name churn-test \
+            -e OPENBLAS_NUM_THREADS=1 -e OMP_NUM_THREADS=1 -e MKL_NUM_THREADS=1 \
+            -p 127.0.0.1:8765:8000 churn-intelligence:test
           trap 'docker inspect --format "{{json .State}}" churn-test; docker logs churn-test; docker rm -f churn-test' EXIT
-          # The port can briefly reset connections before ASGI imports the model.
-          ready=0
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --max-time 3 http://127.0.0.1:8765/health; then
-              ready=1
-              break
-            fi
-            test "$(docker inspect --format '{{.State.Running}}' churn-test)" = true
-            sleep 1
-          done
-          test "$ready" = 1
-          curl --fail http://127.0.0.1:8765/demo
-          curl --fail http://127.0.0.1:8765/demo/validation.json -o /tmp/churn-validation.json
-          curl --fail -H 'Content-Type: application/json' -d @examples/profile-a.json http://127.0.0.1:8765/predict
-          curl --fail -H 'Content-Type: application/json' -d @examples/batch.json http://127.0.0.1:8765/predict/batch
+          test "$(docker inspect --format '{{.HostConfig.Memory}}/{{.HostConfig.MemorySwap}}' churn-test)" = '536870912/536870912'
+          python3 scripts/check_public_local.py --port 8765
           docker stats --no-stream churn-test
-          test "$(docker inspect --format '{{.State.OOMKilled}}' churn-test)" = false
+          docker exec churn-test sh -c 'if [ -r /sys/fs/cgroup/memory.peak ]; then printf "cgroup peak bytes: "; cat /sys/fs/cgroup/memory.peak; fi'
+          test "$(docker inspect --format '{{.State.Running}}/{{.State.OOMKilled}}' churn-test)" = 'true/false'
